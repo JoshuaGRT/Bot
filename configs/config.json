@@ -1,0 +1,144 @@
+{
+  "mode": "demo",
+  "capital": 10000,
+  "api_keys": {
+    "binance": {
+      "api_key": "YOUR_API_KEY_HERE",
+      "secret": "YOUR_SECRET_HERE",
+      "testnet": true
+    },
+    "polygon": {
+      "api_key": "YOUR_POLYGON_KEY"
+    }
+  },
+  "watchlist": {
+    "crypto": [
+      "BTC/USDT",
+      "ETH/USDT", 
+      "SOL/USDT",
+      "MATIC/USDT",
+      "LINK/USDT",
+      "ARB/USDT",
+      "AVAX/USDT",
+      "DOT/USDT",
+      "ADA/USDT",
+      "OP/USDT",
+      "LTC/USDT",
+      "UNI/USDT"
+    ],
+    "stocks": [
+      "AAPL",
+      "TSLA",
+      "NVDA",
+      "MSFT",
+      "AMZN"
+    ],
+    "forex": [
+      "EUR/USD",
+      "GBP/USD",
+      "USD/JPY"
+    ]
+  },
+  "risk_management": {
+    "max_position_size": 0.1,
+    "stop_loss": 0.02,
+    "take_profit": 0.04,
+    "trailing_stop": 0.015,
+    "max_drawdown": 0.1,
+    "max_positions": 15,
+    "risk_per_trade": 0.02
+  },
+  "strategies": {
+    "rsi_divergence": {
+      "enabled": true,
+      "timeframe": "1h",
+      "rsi_period": 14,
+      "oversold": 30,
+      "overbought": 70
+    },
+    "macd_cross": {
+      "enabled": true,
+      "timeframe": "4h",
+      "fast_period": 12,
+      "slow_period": 26,
+      "signal_period": 9
+    },
+    "machine_learning": {
+      "enabled": true,
+      "model": "xgboost",
+      "confidence_threshold": 0.7,
+      "retrain_period": "daily"
+    },
+    "elliott_waves": {
+      "enabled": false,
+      "wave_count": 5,
+      "correction_waves": 3
+    },
+    "wyckoff": {
+      "enabled": false,
+      "accumulation_threshold": 0.3,
+      "distribution_threshold": 0.7
+    },
+    "volume_profile": {
+      "enabled": true,
+      "poc_threshold": 0.7,
+      "value_area": 0.68
+    }
+  },
+  "notifications": {
+    "telegram": {
+      "enabled": false,
+      "bot_token": "YOUR_TELEGRAM_BOT_TOKEN",
+      "chat_id": "YOUR_CHAT_ID"
+    },
+    "discord": {
+      "enabled": false,
+      "webhook_url": "YOUR_DISCORD_WEBHOOK"
+    },
+    "email": {
+      "enabled": false,
+      "smtp_server": "smtp.gmail.com",
+      "smtp_port": 587,
+      "email": "your_email@gmail.com",
+      "password": "your_app_password"
+    }
+  },
+  "dashboard": {
+    "port": 5000,
+    "refresh_interval": 5,
+    "theme": "light",
+    "show_charts": false,
+    "max_trade_history": 100,
+    "max_decision_log": 50
+  },
+  "backtesting": {
+    "start_date": "2023-01-01",
+    "end_date": "2024-12-31",
+    "initial_capital": 10000,
+    "commission": 0.001,
+    "slippage": 0.001
+  },
+  "advanced": {
+    "multi_timeframe": true,
+    "correlation_analysis": true,
+    "market_regime_detection": true,
+    "sentiment_analysis": false,
+    "options_flow": false,
+    "dark_pool_data": false,
+    "order_book_analysis": true,
+    "whale_tracking": true,
+    "smart_money_flow": true
+  },
+  "performance_targets": {
+    "daily_profit_target": 0.02,
+    "weekly_profit_target": 0.1,
+    "monthly_profit_target": 0.3,
+    "yearly_profit_target": 3.0
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "logs/trading.log",
+    "max_size": "10MB",
+    "backup_count": 5
+  }
+}

@@ -1,0 +1,10 @@
+data/
+models/
+configs/market_config.json
+__pycache__/
+*.pyc
+*.log
+*.key
+*.pem
+.DS_Store
+```

@@ -1,0 +1,9 @@
+MetaTrader5
+ccxt
+flask
+flask-cors
+scikit-learn
+pandas
+numpy
+joblib
+```
