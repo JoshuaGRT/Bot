@@ -6,6 +6,8 @@ Multi-Timeframe | News Analysis | Smart Money Concepts | Machine Learning AVANC�
 VERSION FINALE avec ML Engine Avancé Intégré
 Synchronisée avec app.py et dashboard.html
 
+OPTIMISÉ POUR SCALPING : TP 15-30min, 1 signal safe par scan
+
 FICHIER: bot_ultimate.py
 """
 
@@ -665,20 +667,21 @@ class UniversalSignalEngine:
         
         mtf_data = self.mtf_analyzer.get_mtf_data(symbol, bars=500)
         
-        if not mtf_data or 'H1' not in mtf_data:
+        if not mtf_data or 'M5' not in mtf_data:
             return None
         
         news_bias = self.news_analyzer.get_news_bias_for_symbol(symbol)
         mtf_trends = self.mtf_analyzer.analyze_trend_mtf(mtf_data)
         mtf_confluence = self.mtf_analyzer.calculate_mtf_confluence(mtf_trends)
         
-        df_h1 = mtf_data['H1']
-        indicators = self.calculate_indicators(df_h1)
+        # ✅ SCALPING : Utiliser M5 au lieu de H1
+        df_m5 = mtf_data['M5']
+        indicators = self.calculate_indicators(df_m5)
         
         if not indicators:
             return None
         
-        current_price = df_h1['close'].iloc[-1]
+        current_price = df_m5['close'].iloc[-1]
         
         confluence = self.calculate_confluence_score(
             current_price,
@@ -690,23 +693,25 @@ class UniversalSignalEngine:
         direction = confluence['direction']
         confidence = confluence['total_score']
         
-        if confidence < 50:
+        # ✅ SÉLECTIF : Confiance minimum 75%
+        if confidence < 75:
             return None
         
         atr = indicators['atr']
         
+        # ✅ SCALPING : TP plus courts
         if direction == 'BUY':
             entry = current_price
-            sl = entry - (2 * atr)
-            tp1 = entry + (2 * atr)
-            tp2 = entry + (4 * atr)
-            tp3 = entry + (6 * atr)
+            sl = entry - (1 * atr)      # SL plus serré
+            tp1 = entry + (1 * atr)      # TP1 = scalping rapide
+            tp2 = entry + (1.5 * atr)    # TP2 = 15-30 min
+            tp3 = entry + (2 * atr)      # TP3 = max 1h
         else:
             entry = current_price
-            sl = entry + (2 * atr)
-            tp1 = entry - (2 * atr)
-            tp2 = entry - (4 * atr)
-            tp3 = entry - (6 * atr)
+            sl = entry + (1 * atr)       # SL plus serré
+            tp1 = entry - (1 * atr)      # TP1 = scalping rapide
+            tp2 = entry - (1.5 * atr)    # TP2 = 15-30 min
+            tp3 = entry - (2 * atr)      # TP3 = max 1h
         
         account_balance = self.mt5.get_account_metrics()['balance']
         risk_amount = account_balance * (self.risk_percent / 100)
@@ -758,7 +763,7 @@ class UniversalSignalEngine:
         
         mtf_data = self.crypto.get_mtf_data_crypto(symbol, bars=500)
         
-        if not mtf_data or 'H1' not in mtf_data:
+        if not mtf_data or 'M5' not in mtf_data:
             return None
         
         news_bias = self.news_analyzer.get_news_bias_for_symbol(symbol)
@@ -814,13 +819,14 @@ class UniversalSignalEngine:
                 'aligned_timeframes': sum(1 for t in mtf_trends.values() if abs(t['score']) > 60)
             }
         
-        df_h1 = mtf_data['H1']
-        indicators = self.calculate_indicators(df_h1)
+        # ✅ SCALPING : Utiliser M5
+        df_m5 = mtf_data['M5']
+        indicators = self.calculate_indicators(df_m5)
         
         if not indicators:
             return None
         
-        current_price = df_h1['close'].iloc[-1]
+        current_price = df_m5['close'].iloc[-1]
         
         confluence = self.calculate_confluence_score(
             current_price,
@@ -832,23 +838,25 @@ class UniversalSignalEngine:
         direction = confluence['direction']
         confidence = confluence['total_score']
         
-        if confidence < 50:
+        # ✅ SÉLECTIF : Confiance minimum 75%
+        if confidence < 75:
             return None
         
         atr = indicators['atr']
         
+        # ✅ SCALPING : TP plus courts
         if direction == 'BUY':
             entry = current_price
-            sl = entry - (2 * atr)
-            tp1 = entry + (2 * atr)
-            tp2 = entry + (4 * atr)
-            tp3 = entry + (6 * atr)
+            sl = entry - (1 * atr)
+            tp1 = entry + (1 * atr)
+            tp2 = entry + (1.5 * atr)
+            tp3 = entry + (2 * atr)
         else:
             entry = current_price
-            sl = entry + (2 * atr)
-            tp1 = entry - (2 * atr)
-            tp2 = entry - (4 * atr)
-            tp3 = entry - (6 * atr)
+            sl = entry + (1 * atr)
+            tp1 = entry - (1 * atr)
+            tp2 = entry - (1.5 * atr)
+            tp3 = entry - (2 * atr)
         
         lot_size = 0.01
         
@@ -898,7 +906,7 @@ class HybridUltraBot:
     
     def __init__(self):
         print("\n" + "="*70)
-        print("🌐 HYBRID ULTRA BOT v9.0 - NIVEAU INSTITUTIONNEL + ML AVANCÉ")
+        print("🌟 HYBRID ULTRA BOT v9.0 - SCALPING MODE")
         print("="*70)
         
         self.mt5 = MT5LiveConnection()
@@ -978,10 +986,10 @@ class HybridUltraBot:
 {direction_emoji} DIRECTION: {signal['direction']}
 💰 Entrée: ${signal['entry']:.2f}
 
-🎯 TAKE PROFITS:
-  • TP1: ${signal['tp1']:.2f} (RR 1:1)
-  • TP2: ${signal['tp2']:.2f} (RR 2:1)
-  • TP3: ${signal['tp3']:.2f} (RR 3:1)
+🎯 TAKE PROFITS (SCALPING):
+  • TP1: ${signal['tp1']:.2f} (RR 1:1) - 5-15 min
+  • TP2: ${signal['tp2']:.2f} (RR 1.5:1) - 15-30 min
+  • TP3: ${signal['tp3']:.2f} (RR 2:1) - max 1h
 
 🛡️ STOP LOSS: ${signal['sl']:.2f}
 📊 Lot: {signal['lot_size']}
@@ -1010,12 +1018,11 @@ class HybridUltraBot:
 """)
     
     def scan_all_markets(self):
-        """Scanne tous les marchés avec ML"""
-        print(f"\n🔍 SCAN COMPLET - {datetime.now().strftime('%H:%M:%S')}")
+        """Scanne tous les marchés - VERSION SCALPING (1 seul signal)"""
+        print(f"\n🔍 SCAN SCALPING - {datetime.now().strftime('%H:%M:%S')}")
         print("="*70)
         
-        best_signal = None
-        best_score = 0
+        all_signals = []  # ✅ Collecter tous les signaux
         
         if self.mt5_connected:
             print("\n📊 MT5 Markets:")
@@ -1023,14 +1030,11 @@ class HybridUltraBot:
                 signal = self.signal_engine.generate_signal_mt5(symbol)
                 
                 if signal:
-                    emoji = "🟢" if signal['confidence'] >= 75 else "🟡"
+                    all_signals.append(signal)
+                    emoji = "🟢" if signal['confidence'] >= 80 else "🟡"
                     print(f"  {emoji} {symbol}: {signal['confidence']:.0f}%")
-                    
-                    if signal['confidence'] > best_score:
-                        best_score = signal['confidence']
-                        best_signal = signal
                 else:
-                    print(f"  ⚪ {symbol}: Pas de signal")
+                    print(f"  ⚪ {symbol}: Pas de signal haute confiance")
         
         if self.crypto and self.crypto.connected:
             print("\n💎 Crypto Markets:")
@@ -1038,73 +1042,90 @@ class HybridUltraBot:
                 signal = self.signal_engine.generate_signal_crypto(symbol)
                 
                 if signal:
-                    emoji = "🟢" if signal['confidence'] >= 75 else "🟡"
+                    all_signals.append(signal)
+                    emoji = "🟢" if signal['confidence'] >= 80 else "🟡"
                     print(f"  {emoji} {symbol}: {signal['confidence']:.0f}%")
-                    
-                    if signal['confidence'] > best_score:
-                        best_score = signal['confidence']
-                        best_signal = signal
                 else:
-                    print(f"  ⚪ {symbol}: Pas de signal")
+                    print(f"  ⚪ {symbol}: Pas de signal haute confiance")
         
         print("\n" + "="*70)
         
-        if best_signal:
-            print(f"\n🏆 MEILLEUR SIGNAL: {best_signal['symbol']} ({best_signal['confidence']:.0f}%)\n")
-            
-            # 🔥 ENRICHISSEMENT ML
-            if self.ml_engine and self.ml_engine.model is not None:
-                best_signal = self.ml_engine.enhance_signal(best_signal)
-                
-                print(f"🤖 ANALYSE ML:")
-                print(f"   {best_signal['ml_message']}")
-                print(f"   {best_signal['ml_reason']}")
-                
-                # 🔥 REJETER si ML recommande
-                if best_signal.get('ml_recommendation') == 'REJECT':
-                    print(f"\n⛔ Signal rejeté par le ML - Confiance insuffisante")
-                    print(f"   Confiance ajustée: {best_signal.get('confidence_adjusted', 0):.1f}%")
-                    print(f"   Seuil ML: {self.ml_engine.config['confidence_threshold']:.0f}%\n")
-                    print("="*70)
-                    return None
-            
-            # Stats
-            self.performance_stats['total_signals'] += 1
-            
-            if best_signal['confidence'] >= 75:
-                self.performance_stats['high_confidence_signals'] += 1
-            
-            if best_signal['confidence'] >= 85:
-                self.performance_stats['ultra_high_confidence'] += 1
-            
-            market_type = best_signal['market_type']
-            self.performance_stats['signals_by_market'][market_type] += 1
-            
-            symbol = best_signal['symbol']
-            if symbol not in self.performance_stats['signals_by_symbol']:
-                self.performance_stats['signals_by_symbol'][symbol] = 0
-            self.performance_stats['signals_by_symbol'][symbol] += 1
-            
-            self.print_signal(best_signal)
-            self.signals_generated.append(best_signal)
-            
-            # 🔥 ENREGISTRER dans ML Engine
-            if self.ml_engine:
-                signal_id = self.ml_engine.track_signal(best_signal)
-                self.active_signal_ids.append(signal_id)
-                print(f"\n🤖 Signal #{signal_id} enregistré dans l'historique ML")
-                print(f"📋 Total signaux: {len(self.ml_engine.signals_history)}")
-                
-                if os.path.exists('data/hybrid_signals_history.json'):
-                    print(f"✅ Fichier: data/hybrid_signals_history.json")
-                
-                # 🔥 AUTO-ENTRAÎNEMENT
-                auto_train_if_needed(self.ml_engine, verbose=True)
-            
-            return best_signal
-        else:
-            print("\n⚠️ Aucun signal de qualité détecté")
+        # ✅ FILTRER : 1 seul signal (le meilleur)
+        if not all_signals:
+            print("\n⚠️ Aucun signal haute confiance (>75%) détecté")
             return None
+        
+        # ✅ Trier par confiance décroissante
+        all_signals.sort(key=lambda x: x['confidence'], reverse=True)
+        best_signal = all_signals[0]
+        
+        print(f"\n🏆 MEILLEUR SIGNAL: {best_signal['symbol']} ({best_signal['confidence']:.0f}%)")
+        
+        # ✅ COOLDOWN : vérifier qu'on n'a pas déjà un signal récent sur ce symbole
+        recent_signals = [s for s in self.signals_generated[-5:] 
+                         if s['symbol'] == best_signal['symbol']]
+        
+        if recent_signals:
+            last_signal_time = recent_signals[-1]['timestamp']
+            time_diff = datetime.now() - last_signal_time
+            
+            if time_diff.total_seconds() < 1800:  # ✅ Cooldown 30 min
+                minutes_ago = int(time_diff.total_seconds() // 60)
+                print(f"\n⏰ Signal sur {best_signal['symbol']} trop récent (il y a {minutes_ago} min)")
+                print(f"   Cooldown: 30 minutes entre signaux sur même symbole")
+                print(f"   Prochain signal possible dans {30 - minutes_ago} min")
+                return None
+        
+        # 🔥 ENRICHISSEMENT ML
+        if self.ml_engine and self.ml_engine.model is not None:
+            best_signal = self.ml_engine.enhance_signal(best_signal)
+            
+            print(f"\n🤖 ANALYSE ML:")
+            print(f"   {best_signal['ml_message']}")
+            print(f"   {best_signal['ml_reason']}")
+            
+            # 🔥 REJETER si ML recommande
+            if best_signal.get('ml_recommendation') == 'REJECT':
+                print(f"\n⛔ Signal rejeté par le ML - Confiance insuffisante")
+                print(f"   Confiance ajustée: {best_signal.get('confidence_adjusted', 0):.1f}%")
+                print(f"   Seuil ML: {self.ml_engine.config['confidence_threshold']:.0f}%\n")
+                print("="*70)
+                return None
+        
+        # Stats
+        self.performance_stats['total_signals'] += 1
+        
+        if best_signal['confidence'] >= 75:
+            self.performance_stats['high_confidence_signals'] += 1
+        
+        if best_signal['confidence'] >= 85:
+            self.performance_stats['ultra_high_confidence'] += 1
+        
+        market_type = best_signal['market_type']
+        self.performance_stats['signals_by_market'][market_type] += 1
+        
+        symbol = best_signal['symbol']
+        if symbol not in self.performance_stats['signals_by_symbol']:
+            self.performance_stats['signals_by_symbol'][symbol] = 0
+        self.performance_stats['signals_by_symbol'][symbol] += 1
+        
+        self.print_signal(best_signal)
+        self.signals_generated.append(best_signal)
+        
+        # 🔥 ENREGISTRER dans ML Engine
+        if self.ml_engine:
+            signal_id = self.ml_engine.track_signal(best_signal)
+            self.active_signal_ids.append(signal_id)
+            print(f"\n🤖 Signal #{signal_id} enregistré dans l'historique ML")
+            print(f"📋 Total signaux: {len(self.ml_engine.signals_history)}")
+            
+            if os.path.exists('data/hybrid_signals_history.json'):
+                print(f"✅ Fichier: data/hybrid_signals_history.json")
+            
+            # 🔥 AUTO-ENTRAÎNEMENT
+            auto_train_if_needed(self.ml_engine, verbose=True)
+        
+        return best_signal
     
     def update_tracked_signals(self):
         """Update signaux ML"""
@@ -1122,7 +1143,7 @@ class HybridUltraBot:
                         else:
                             continue
                     elif self.mt5_connected:
-                        rates = mt5.copy_rates_from_pos(signal['symbol'], mt5.TIMEFRAME_H1, 0, 1)
+                        rates = mt5.copy_rates_from_pos(signal['symbol'], mt5.TIMEFRAME_M5, 0, 1)
                         if rates is not None and len(rates) > 0:
                             current_price = rates[0]['close']
                         else:
@@ -1217,10 +1238,13 @@ class HybridUltraBot:
         return self.scan_all_markets()
     
     def run(self):
-        """Boucle principale"""
-        print("\n🚀 Démarrage Hybrid Ultra Bot avec ML Avancé")
-        print("🌐 Marchés: MT5 (GOLD, Forex) + Crypto (BTC, ETH, SOL)")
-        print("📊 Scanning toutes les 3 minutes")
+        """Boucle principale - SCALPING MODE"""
+        print("\n🚀 Démarrage Hybrid Ultra Bot - MODE SCALPING")
+        print("🌟 Marchés: MT5 (GOLD, Forex) + Crypto (BTC, ETH, SOL)")
+        print("⚡ Scan toutes les 1 minute")
+        print("🎯 1 seul signal haute confiance (>75%) par scan")
+        print("⏰ TP: 15-30 min max (scalping)")
+        print("🛡️ Cooldown: 30 min entre signaux sur même symbole")
         print("🤖 Machine Learning: Actif\n")
         
         cycle = 0
@@ -1229,18 +1253,21 @@ class HybridUltraBot:
             while True:
                 cycle += 1
                 
-                if cycle % 36 == 1:
+                # ✅ SCALPING : Scanner toutes les minutes
+                if cycle % 12 == 1:  # 12 cycles de 5 sec = 1 minute
                     self.scan_all_markets()
                 
+                # Update signaux ML toutes les 30 secondes
                 if cycle % 6 == 0:
                     self.update_tracked_signals()
                 
+                # Stats toutes les 15 minutes
                 if cycle % 180 == 0:
                     print(f"""
-📊 STATS:
+📊 STATS SCALPING:
   • Signaux totaux: {self.performance_stats['total_signals']}
-  • Haute confiance: {self.performance_stats['high_confidence_signals']}
-  • Ultra confiance: {self.performance_stats['ultra_high_confidence']}
+  • Haute confiance (>75%): {self.performance_stats['high_confidence_signals']}
+  • Ultra confiance (>85%): {self.performance_stats['ultra_high_confidence']}
   • MT5: {self.performance_stats['signals_by_market']['mt5']}
   • Crypto: {self.performance_stats['signals_by_market']['crypto']}
 """)
