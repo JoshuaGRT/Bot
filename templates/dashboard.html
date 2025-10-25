@@ -691,7 +691,6 @@
             <button class="nav-tab active" onclick="showTab('dashboard')">Dashboard</button>
             <button class="nav-tab" onclick="showTab('signals')">Signaux</button>
             <button class="nav-tab" onclick="showTab('history')">Historique</button>
-            <button class="nav-tab" onclick="showTab('positions')">Positions</button>
             <button class="nav-tab" onclick="showTab('analytics')">Analytics</button>
             <button class="nav-tab" onclick="showTab('ml')">ML Monitor</button>
         </nav>
@@ -835,16 +834,6 @@
                         <p>Aucun signal enregistré</p>
                         <p style="font-size: 12px; margin-top: 8px;">Les signaux apparaîtront après le premier scan</p>
                     </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Positions Tab -->
-        <div id="positions-tab" class="tab-content">
-            <div class="signals-container">
-                <h2>Positions Ouvertes</h2>
-                <div class="empty-state" style="margin-top: 40px;">
-                    <p>Aucune position ouverte</p>
                 </div>
             </div>
         </div>
@@ -1151,7 +1140,6 @@
                 } else if (currentHistoryFilter === 'TP') {
                     filtered = allHistory.filter(s => s.status && s.status.startsWith('TP'));
                 } else if (currentHistoryFilter === 'SL') {
-                    // ✅ CORRIGÉ: 'SL' au lieu de 'SL_HIT'
                     filtered = allHistory.filter(s => s.status === 'SL');
                 }
             }
@@ -1189,7 +1177,6 @@
             let statusClass = 'status-active';
             let statusText = 'ACTIF';
             
-            // ✅ CORRIGÉ: Statuts corrects ('TP1', 'TP2', 'TP3', 'SL')
             if (status === 'TP1') {
                 statusClass = 'status-tp1';
                 statusText = 'TP1';
@@ -1264,7 +1251,6 @@
             
             const total = allHistory.length;
             const success = allHistory.filter(s => s.status && s.status.startsWith('TP')).length;
-            // ✅ CORRIGÉ: 'SL' au lieu de 'SL_HIT'
             const loss = allHistory.filter(s => s.status === 'SL').length;
             const active = allHistory.filter(s => s.status === 'ACTIVE').length;
             
@@ -1410,15 +1396,12 @@
                         allSignals = data.signals_history;
                     }
                     
-                    // 🔥 MISE À JOUR DE L'HISTORIQUE COMPLET
                     if (data.full_history) {
                         allHistory = data.full_history;
                         console.log('📊 Historique chargé:', allHistory.length, 'signaux');
                         
-                        // Mettre à jour les stats
                         updateHistoryStats();
                         
-                        // Mettre à jour l'affichage si on est sur l'onglet historique
                         const historyTab = document.getElementById('history-tab');
                         if (historyTab.classList.contains('active')) {
                             updateHistoryTimeline();
@@ -1443,3 +1426,5 @@
             updateTime();
         });
     </script>
+</body>
+</html>

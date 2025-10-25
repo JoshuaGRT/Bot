@@ -1,12 +1,16 @@
 """
-BOT TRADING HYBRID ULTRA v9.0 - NIVEAU INSTITUTIONNEL
-MT5: GOLD + Forex + Indices | CRYPTO: BTC, ETH, SOL
-Multi-Timeframe | News Analysis | Smart Money Concepts | Machine Learning AVANCÉ
+GOLD ULTRA BOT v11.0 - SMC/LIQUIDITY/FIBONACCI PURE STRATEGY
+Focus: XAUUSD (Gold) uniquement
+Stratégie: Smart Money Concepts + Liquidity Pools + Fibonacci Retracement
+Objectif: 5-6 signaux par jour minimum
 
-VERSION FINALE avec ML Engine Avancé Intégré
-Synchronisée avec app.py et dashboard.html
-
-OPTIMISÉ POUR SCALPING : TP 15-30min, 1 signal safe par scan
+Concepts clés:
+- Liquidity Sweeps (Stop Hunts)
+- Order Blocks & Fair Value Gaps
+- Fibonacci OTE (0.618-0.786)
+- Premium/Discount Zones
+- Break of Structure (BOS)
+- Equal Highs/Lows (Liquidity Pools)
 
 FICHIER: bot_ultimate.py
 """
@@ -21,23 +25,12 @@ import os
 import warnings
 warnings.filterwarnings('ignore')
 
-# Binance/Crypto
-try:
-    import ccxt
-    CCXT_AVAILABLE = True
-except ImportError:
-    CCXT_AVAILABLE = False
-    print("⚠️ CCXT non disponible - pip install ccxt pour activer les cryptos")
-
-# Machine Learning AVANCÉ
+# Machine Learning (optionnel)
 try:
     from ml_engine_advanced import AdvancedMLEngine, auto_train_if_needed, get_ml_stats_summary
     ML_AVAILABLE = True
-    print("✅ ML Engine Avancé importé")
 except ImportError:
     ML_AVAILABLE = False
-    print("⚠️ ML désactivé - Créez ml_engine_advanced.py et installez scikit-learn")
-    print("   Installation: pip install scikit-learn")
 
 
 # ============================================================================
@@ -130,6 +123,22 @@ class MT5LiveConnection:
             'leverage': info.leverage
         }
     
+    def calculate_live_pnl(self):
+        """Calcule le P&L"""
+        metrics = self.get_account_metrics()
+        current_pnl = metrics['profit']
+        
+        history_30d = self.get_trading_history(30)
+        history_7d = self.get_trading_history(7)
+        history_1d = self.get_trading_history(1)
+        
+        return {
+            'current': current_pnl,
+            'daily': sum(h['profit'] for h in history_1d) + current_pnl,
+            'weekly': sum(h['profit'] for h in history_7d) + current_pnl,
+            'monthly': sum(h['profit'] for h in history_30d) + current_pnl
+        }
+    
     def get_trading_history(self, days=30):
         """Récupère l'historique"""
         if not self.connected:
@@ -152,22 +161,6 @@ class MT5LiveConnection:
         
         return history
     
-    def calculate_live_pnl(self):
-        """Calcule le P&L"""
-        metrics = self.get_account_metrics()
-        current_pnl = metrics['profit']
-        
-        history_30d = self.get_trading_history(30)
-        history_7d = self.get_trading_history(7)
-        history_1d = self.get_trading_history(1)
-        
-        return {
-            'current': current_pnl,
-            'daily': sum(h['profit'] for h in history_1d) + current_pnl,
-            'weekly': sum(h['profit'] for h in history_7d) + current_pnl,
-            'monthly': sum(h['profit'] for h in history_30d) + current_pnl
-        }
-    
     def close(self):
         if self.connected:
             mt5.shutdown()
@@ -175,544 +168,563 @@ class MT5LiveConnection:
 
 
 # ============================================================================
-# CLASSE 2: ANALYSEUR MULTI-TIMEFRAME
+# CLASSE 2: SMC ANALYZER (SMART MONEY CONCEPTS)
 # ============================================================================
 
-class MultiTimeframeAnalyzer:
-    """Analyse sur 7 timeframes"""
+class SMCAnalyzer:
+    """Analyseur Smart Money Concepts pur"""
     
-    TIMEFRAMES = {
-        'M1': mt5.TIMEFRAME_M1,
-        'M5': mt5.TIMEFRAME_M5,
-        'M15': mt5.TIMEFRAME_M15,
-        'M30': mt5.TIMEFRAME_M30,
-        'H1': mt5.TIMEFRAME_H1,
-        'H4': mt5.TIMEFRAME_H4,
-        'D1': mt5.TIMEFRAME_D1
-    }
+    def __init__(self):
+        pass
     
-    def __init__(self, mt5_connection):
-        self.mt5 = mt5_connection
-    
-    def get_mtf_data(self, symbol, bars=500):
-        """Données multi-timeframe"""
-        mtf_data = {}
+    def find_swing_points(self, df, lookback=10):
+        """Trouve les swing highs et lows"""
+        swing_highs = []
+        swing_lows = []
         
-        for tf_name, tf_value in self.TIMEFRAMES.items():
-            try:
-                rates = mt5.copy_rates_from_pos(symbol, tf_value, 0, bars)
-                if rates is not None and len(rates) > 0:
-                    df = pd.DataFrame(rates)
-                    df['time'] = pd.to_datetime(df['time'], unit='s')
-                    mtf_data[tf_name] = df
-            except:
-                pass
-        
-        return mtf_data
-    
-    def analyze_trend_mtf(self, mtf_data):
-        """Tendances multi-timeframe"""
-        trends = {}
-        
-        for tf_name, df in mtf_data.items():
-            if len(df) < 200:
-                continue
+        for i in range(lookback, len(df) - lookback):
+            if df['high'].iloc[i] == df['high'].iloc[i-lookback:i+lookback+1].max():
+                swing_highs.append({
+                    'index': i,
+                    'price': df['high'].iloc[i],
+                    'time': df['time'].iloc[i] if 'time' in df.columns else i
+                })
             
-            sma_20 = df['close'].rolling(20).mean().iloc[-1]
-            sma_50 = df['close'].rolling(50).mean().iloc[-1]
-            sma_200 = df['close'].rolling(200).mean().iloc[-1]
-            current = df['close'].iloc[-1]
-            
-            if current > sma_20 > sma_50 > sma_200:
-                score = 100
-            elif current > sma_20 > sma_50:
-                score = 75
-            elif current < sma_20 < sma_50 < sma_200:
-                score = -100
-            elif current < sma_20 < sma_50:
-                score = -75
-            else:
-                score = 0
-            
-            trends[tf_name] = {'score': score}
+            if df['low'].iloc[i] == df['low'].iloc[i-lookback:i+lookback+1].min():
+                swing_lows.append({
+                    'index': i,
+                    'price': df['low'].iloc[i],
+                    'time': df['time'].iloc[i] if 'time' in df.columns else i
+                })
         
-        return trends
+        return swing_highs, swing_lows
     
-    def calculate_mtf_confluence(self, trends):
-        """Confluence MTF"""
-        if not trends:
-            return {'score': 0, 'direction': 'NEUTRAL', 'strength': 0, 'aligned_timeframes': 0}
+    def detect_liquidity_sweeps(self, df):
+        """Détecte les Liquidity Sweeps (Stop Hunts)"""
+        swing_highs, swing_lows = self.find_swing_points(df, lookback=5)
         
-        weights = {'M1': 1, 'M5': 2, 'M15': 3, 'M30': 4, 'H1': 5, 'H4': 7, 'D1': 10}
+        if len(df) < 20:
+            return []
         
-        total_score = 0
-        total_weight = 0
+        sweeps = []
         
-        for tf_name, trend_data in trends.items():
-            weight = weights.get(tf_name, 1)
-            total_score += trend_data['score'] * weight
-            total_weight += weight
+        # Vérifie les 10 dernières bougies
+        for i in range(max(0, len(df) - 10), len(df)):
+            candle_low = df['low'].iloc[i]
+            candle_high = df['high'].iloc[i]
+            candle_close = df['close'].iloc[i]
+            
+            # Bullish Sweep: casse un low puis ferme au-dessus
+            for swing in swing_lows[-5:]:
+                if swing['index'] < i - 3:
+                    if candle_low < swing['price'] and candle_close > swing['price']:
+                        sweeps.append({
+                            'type': 'BULLISH_SWEEP',
+                            'level': swing['price'],
+                            'candle_index': i,
+                            'distance': i - swing['index']
+                        })
+            
+            # Bearish Sweep: casse un high puis ferme en dessous
+            for swing in swing_highs[-5:]:
+                if swing['index'] < i - 3:
+                    if candle_high > swing['price'] and candle_close < swing['price']:
+                        sweeps.append({
+                            'type': 'BEARISH_SWEEP',
+                            'level': swing['price'],
+                            'candle_index': i,
+                            'distance': i - swing['index']
+                        })
         
-        if total_weight == 0:
-            return {'score': 0, 'direction': 'NEUTRAL', 'strength': 0, 'aligned_timeframes': 0}
+        return sweeps[-5:]  # 5 derniers sweeps
+    
+    def find_equal_highs_lows(self, df, tolerance=0.0015):
+        """Trouve les Equal Highs/Lows (Liquidity Pools)"""
+        swing_highs, swing_lows = self.find_swing_points(df)
         
-        confluence_score = total_score / total_weight
+        equal_highs = []
+        equal_lows = []
         
-        if confluence_score > 60:
-            direction = 'BUY'
-        elif confluence_score < -60:
-            direction = 'SELL'
-        else:
-            direction = 'NEUTRAL'
+        # Compare les swings récents
+        for i in range(max(0, len(swing_highs) - 10), len(swing_highs) - 1):
+            for j in range(i + 1, len(swing_highs)):
+                price_diff = abs(swing_highs[i]['price'] - swing_highs[j]['price'])
+                if price_diff / swing_highs[i]['price'] < tolerance:
+                    equal_highs.append({
+                        'level': (swing_highs[i]['price'] + swing_highs[j]['price']) / 2,
+                        'count': 2,
+                        'type': 'EQUAL_HIGHS'
+                    })
+        
+        for i in range(max(0, len(swing_lows) - 10), len(swing_lows) - 1):
+            for j in range(i + 1, len(swing_lows)):
+                price_diff = abs(swing_lows[i]['price'] - swing_lows[j]['price'])
+                if price_diff / swing_lows[i]['price'] < tolerance:
+                    equal_lows.append({
+                        'level': (swing_lows[i]['price'] + swing_lows[j]['price']) / 2,
+                        'count': 2,
+                        'type': 'EQUAL_LOWS'
+                    })
         
         return {
-            'score': confluence_score,
-            'direction': direction,
-            'strength': min(abs(confluence_score), 100),
-            'aligned_timeframes': sum(1 for t in trends.values() if abs(t['score']) > 60)
+            'equal_highs': equal_highs[-3:],
+            'equal_lows': equal_lows[-3:]
         }
-
-
-# ============================================================================
-# CLASSE 3: SMART MONEY ANALYZER
-# ============================================================================
-
-class SmartMoneyAnalyzer:
-    """Smart Money Concepts"""
+    
+    def detect_break_of_structure(self, df):
+        """Détecte Break of Structure (BOS)"""
+        swing_highs, swing_lows = self.find_swing_points(df)
+        
+        if len(swing_highs) < 2 or len(swing_lows) < 2:
+            return None
+        
+        current_price = df['close'].iloc[-1]
+        last_high = swing_highs[-1]['price']
+        last_low = swing_lows[-1]['price']
+        
+        # BOS haussier: prix casse le dernier high
+        if current_price > last_high:
+            return {
+                'type': 'BULLISH_BOS',
+                'level': last_high,
+                'strength': (current_price - last_high) / last_high * 100
+            }
+        
+        # BOS baissier: prix casse le dernier low
+        if current_price < last_low:
+            return {
+                'type': 'BEARISH_BOS',
+                'level': last_low,
+                'strength': (last_low - current_price) / last_low * 100
+            }
+        
+        return None
     
     def find_order_blocks(self, df):
-        """Order Blocks"""
+        """Trouve les Order Blocks"""
         if len(df) < 50:
             return []
         
         order_blocks = []
         
-        for i in range(10, len(df) - 10):
+        # Cherche les bougies avec un gros body
+        for i in range(20, len(df) - 5):
             body_size = abs(df['close'].iloc[i] - df['open'].iloc[i])
             avg_body = (df['close'] - df['open']).abs().rolling(20).mean().iloc[i]
             
-            if body_size > avg_body * 2:
+            # Order Block = grosse bougie (>1.5x moyenne)
+            if body_size > avg_body * 1.5:
                 ob_type = 'BULLISH_OB' if df['close'].iloc[i] > df['open'].iloc[i] else 'BEARISH_OB'
+                
                 order_blocks.append({
                     'type': ob_type,
                     'zone_high': df['high'].iloc[i],
                     'zone_low': df['low'].iloc[i],
-                    'strength': body_size / avg_body if avg_body > 0 else 2.0
+                    'candle_index': i,
+                    'strength': body_size / avg_body if avg_body > 0 else 1.5
                 })
         
-        return order_blocks[-5:]
+        return order_blocks[-10:]  # 10 derniers OB
     
     def find_fair_value_gaps(self, df):
-        """Fair Value Gaps"""
+        """Trouve les Fair Value Gaps (FVG)"""
         if len(df) < 20:
             return []
         
         fvgs = []
         
+        # FVG = gap entre 3 bougies consécutives
         for i in range(2, len(df)):
+            # FVG haussier: low[i] > high[i-2]
             if df['low'].iloc[i] > df['high'].iloc[i-2]:
+                gap_size = df['low'].iloc[i] - df['high'].iloc[i-2]
                 fvgs.append({
                     'type': 'BULLISH_FVG',
                     'top': df['low'].iloc[i],
-                    'bottom': df['high'].iloc[i-2]
+                    'bottom': df['high'].iloc[i-2],
+                    'size': gap_size,
+                    'candle_index': i
                 })
+            
+            # FVG baissier: high[i] < low[i-2]
             elif df['high'].iloc[i] < df['low'].iloc[i-2]:
+                gap_size = df['low'].iloc[i-2] - df['high'].iloc[i]
                 fvgs.append({
                     'type': 'BEARISH_FVG',
                     'top': df['low'].iloc[i-2],
-                    'bottom': df['high'].iloc[i]
+                    'bottom': df['high'].iloc[i],
+                    'size': gap_size,
+                    'candle_index': i
                 })
         
-        return fvgs[-5:]
+        return fvgs[-10:]  # 10 derniers FVG
     
-    def analyze_market_structure(self, df):
-        """Structure de marché"""
-        if len(df) < 50:
-            return 'UNKNOWN'
-        
-        highs = []
-        lows = []
-        
-        for i in range(10, len(df) - 10):
-            if df['high'].iloc[i] == df['high'].iloc[i-10:i+10].max():
-                highs.append(df['high'].iloc[i])
-            if df['low'].iloc[i] == df['low'].iloc[i-10:i+10].min():
-                lows.append(df['low'].iloc[i])
-        
-        if len(highs) < 2 or len(lows) < 2:
-            return 'UNKNOWN'
-        
-        higher_highs = highs[-1] > highs[-2]
-        higher_lows = lows[-1] > lows[-2]
-        
-        if higher_highs and higher_lows:
-            return 'BULLISH_STRUCTURE'
-        elif not higher_highs and not higher_lows:
-            return 'BEARISH_STRUCTURE'
-        else:
-            return 'RANGING_STRUCTURE'
-
-
-# ============================================================================
-# CLASSE 4: NEWS ANALYZER
-# ============================================================================
-
-class NewsAnalyzer:
-    """Analyse des actualités"""
-    
-    def __init__(self):
-        self.news_cache = []
-        self.last_update = None
-    
-    def fetch_forex_news(self):
-        """Simule le fetch de news"""
-        self.news_cache = [
-            {'sentiment': 'bullish', 'impact': 'high', 'relevance': 0.9},
-            {'sentiment': 'bearish', 'impact': 'medium', 'relevance': 0.5}
-        ]
-        self.last_update = datetime.now()
-        return self.news_cache
-    
-    def analyze_news_sentiment(self, news_list=None):
-        """Analyse sentiment"""
-        if news_list is None:
-            news_list = self.news_cache
-        
-        if not news_list:
-            return {'score': 0, 'bias': 'neutral', 'confidence': 0, 'high_impact_count': 0}
-        
-        bullish_score = sum(n['relevance'] for n in news_list if n['sentiment'] == 'bullish')
-        bearish_score = sum(n['relevance'] for n in news_list if n['sentiment'] == 'bearish')
-        
-        total = bullish_score + bearish_score
-        if total == 0:
-            return {'score': 0, 'bias': 'neutral', 'confidence': 0, 'high_impact_count': 0}
-        
-        sentiment_score = ((bullish_score - bearish_score) / total) * 100
-        
-        if sentiment_score > 30:
-            bias = 'bullish'
-        elif sentiment_score < -30:
-            bias = 'bearish'
-        else:
-            bias = 'neutral'
-        
-        return {
-            'score': sentiment_score,
-            'bias': bias,
-            'confidence': min(abs(sentiment_score), 100),
-            'high_impact_count': sum(1 for n in news_list if n['impact'] == 'high')
-        }
-    
-    def get_news_bias_for_symbol(self, symbol):
-        """Biais pour un symbole"""
-        self.fetch_forex_news()
-        sentiment = self.analyze_news_sentiment()
-        
-        return {
-            'sentiment': sentiment,
-            'upcoming_events': 0,
-            'high_impact_ahead': 0,
-            'recommendation': 'TRADE'
-        }
-
-
-# ============================================================================
-# CLASSE 5: CRYPTO CONNECTOR
-# ============================================================================
-
-class CryptoConnector:
-    """Connecteur Binance pour les cryptos"""
-    
-    def __init__(self):
-        self.exchange = None
-        self.connected = False
-        self.symbols = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT']
-        
-        if CCXT_AVAILABLE:
-            self.connect()
-    
-    def connect(self):
-        """Connexion à Binance"""
-        try:
-            self.exchange = ccxt.binance({
-                'enableRateLimit': True,
-                'options': {'defaultType': 'spot'}
-            })
-            self.exchange.load_markets()
-            self.connected = True
-            print("✅ Binance connecté (Crypto)")
-        except Exception as e:
-            print(f"❌ Erreur Binance: {e}")
-            self.connected = False
-    
-    def get_ohlcv(self, symbol, timeframe='1h', limit=500):
-        """Récupère les données OHLCV"""
-        if not self.connected:
+    def calculate_premium_discount(self, df, lookback=100):
+        """Calcule Premium/Discount Zones"""
+        if len(df) < lookback:
             return None
         
-        try:
-            ohlcv = self.exchange.fetch_ohlcv(symbol, timeframe, limit=limit)
-            df = pd.DataFrame(ohlcv, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
-            df['tick_volume'] = df['volume']
-            return df
-        except Exception as e:
-            print(f"❌ Erreur données {symbol}: {e}")
+        recent_data = df.iloc[-lookback:]
+        swing_high = recent_data['high'].max()
+        swing_low = recent_data['low'].min()
+        current = df['close'].iloc[-1]
+        
+        range_size = swing_high - swing_low
+        if range_size == 0:
             return None
-    
-    def get_mtf_data_crypto(self, symbol, bars=500):
-        """Données multi-timeframe pour crypto"""
-        mtf_data = {}
         
-        timeframes_mapping = {
-            'M5': '5m',
-            'M15': '15m',
-            'M30': '30m',
-            'H1': '1h',
-            'H4': '4h',
-            'D1': '1d'
+        # Position en %
+        position = (current - swing_low) / range_size * 100
+        
+        if position >= 70:
+            zone = 'PREMIUM'
+            quality = 'EXCELLENT_SELLS'
+        elif position >= 50:
+            zone = 'EQUILIBRIUM'
+            quality = 'NEUTRAL'
+        elif position >= 30:
+            zone = 'DISCOUNT'
+            quality = 'GOOD_BUYS'
+        else:
+            zone = 'DEEP_DISCOUNT'
+            quality = 'EXCELLENT_BUYS'
+        
+        return {
+            'zone': zone,
+            'position': position,
+            'quality': quality,
+            'swing_high': swing_high,
+            'swing_low': swing_low
         }
-        
-        for tf_name, tf_binance in timeframes_mapping.items():
-            df = self.get_ohlcv(symbol, tf_binance, bars)
-            if df is not None and len(df) > 0:
-                mtf_data[tf_name] = df
-        
-        return mtf_data
 
 
 # ============================================================================
-# CLASSE 6: UNIVERSAL SIGNAL ENGINE
+# CLASSE 3: FIBONACCI ANALYZER
 # ============================================================================
 
-class UniversalSignalEngine:
-    """Moteur de signaux universel"""
+class FibonacciAnalyzer:
+    """Analyseur Fibonacci Retracement"""
     
-    def __init__(self, mt5_connection=None, crypto_connector=None):
+    def __init__(self):
+        pass
+    
+    def calculate_fibonacci_levels(self, df, lookback=100):
+        """Calcule les niveaux Fibonacci"""
+        if len(df) < lookback:
+            return None
+        
+        recent_data = df.iloc[-lookback:]
+        swing_high = recent_data['high'].max()
+        swing_low = recent_data['low'].min()
+        diff = swing_high - swing_low
+        
+        return {
+            'swing_high': swing_high,
+            'swing_low': swing_low,
+            'fib_0': swing_high,
+            'fib_236': swing_high - 0.236 * diff,
+            'fib_382': swing_high - 0.382 * diff,
+            'fib_50': swing_high - 0.5 * diff,
+            'fib_618': swing_high - 0.618 * diff,  # OTE niveau 1
+            'fib_786': swing_high - 0.786 * diff,  # OTE niveau 2
+            'fib_100': swing_low
+        }
+    
+    def find_optimal_trade_entry(self, df, lookback=100):
+        """Trouve OTE (Optimal Trade Entry) - Zone 0.618-0.786"""
+        fib = self.calculate_fibonacci_levels(df, lookback)
+        
+        if not fib:
+            return None
+        
+        current = df['close'].iloc[-1]
+        
+        # OTE haussier (0.618-0.786 depuis le bas)
+        ote_bullish_high = fib['fib_618']
+        ote_bullish_low = fib['fib_786']
+        in_bullish_ote = ote_bullish_low <= current <= ote_bullish_high
+        
+        # OTE baissier (0.618-0.786 depuis le haut)
+        range_size = fib['swing_high'] - fib['swing_low']
+        ote_bearish_high = fib['swing_high'] - 0.618 * range_size
+        ote_bearish_low = fib['swing_high'] - 0.786 * range_size
+        in_bearish_ote = ote_bearish_low <= current <= ote_bearish_high
+        
+        # Distance aux niveaux clés
+        dist_to_618 = abs(current - fib['fib_618']) / current * 100
+        dist_to_786 = abs(current - fib['fib_786']) / current * 100
+        
+        return {
+            'in_bullish_ote': in_bullish_ote,
+            'in_bearish_ote': in_bearish_ote,
+            'fib_618': fib['fib_618'],
+            'fib_786': fib['fib_786'],
+            'dist_to_618': dist_to_618,
+            'dist_to_786': dist_to_786,
+            'swing_high': fib['swing_high'],
+            'swing_low': fib['swing_low']
+        }
+
+
+# ============================================================================
+# CLASSE 4: GOLD SIGNAL ENGINE (SMC/LIQUIDITY/FIBO)
+# ============================================================================
+
+class GoldSignalEngine:
+    """Moteur de signaux GOLD - Stratégie SMC/Liquidity/Fibo pure"""
+    
+    def __init__(self, mt5_connection):
         self.mt5 = mt5_connection
-        self.crypto = crypto_connector
+        self.smc = SMCAnalyzer()
+        self.fib = FibonacciAnalyzer()
+        self.symbol = 'XAUUSD'
         self.risk_percent = 1.5
-        
-        self.news_analyzer = NewsAnalyzer()
-        self.smart_money = SmartMoneyAnalyzer()
-        
-        if mt5_connection:
-            self.mtf_analyzer = MultiTimeframeAnalyzer(mt5_connection)
-        else:
-            self.mtf_analyzer = None
     
-    def calculate_indicators(self, df):
-        """Indicateurs techniques"""
-        if len(df) < 200:
-            return None
-        
-        indicators = {}
-        
-        try:
-            indicators['ema_9'] = df['close'].ewm(span=9).mean().iloc[-1]
-            indicators['ema_21'] = df['close'].ewm(span=21).mean().iloc[-1]
-            indicators['ema_50'] = df['close'].ewm(span=50).mean().iloc[-1]
-            indicators['sma_200'] = df['close'].rolling(200).mean().iloc[-1]
-            
-            delta = df['close'].diff()
-            gain = (delta.where(delta > 0, 0)).rolling(14).mean()
-            loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
-            rs = gain / loss
-            indicators['rsi'] = (100 - (100 / (1 + rs))).iloc[-1]
-            
-            exp1 = df['close'].ewm(span=12).mean()
-            exp2 = df['close'].ewm(span=26).mean()
-            macd = exp1 - exp2
-            indicators['macd_histogram'] = (macd - macd.ewm(span=9).mean()).iloc[-1]
-            
-            low_14 = df['low'].rolling(14).min()
-            high_14 = df['high'].rolling(14).max()
-            indicators['stoch_k'] = (100 * ((df['close'] - low_14) / (high_14 - low_14))).iloc[-1]
-            
-            high_low = df['high'] - df['low']
-            high_close = np.abs(df['high'] - df['close'].shift())
-            low_close = np.abs(df['low'] - df['close'].shift())
-            ranges = pd.concat([high_low, high_close, low_close], axis=1)
-            true_range = ranges.max(axis=1)
-            indicators['atr'] = true_range.rolling(14).mean().iloc[-1]
-            
-            indicators['volume_sma'] = df['tick_volume'].rolling(20).mean().iloc[-1]
-            indicators['volume_current'] = df['tick_volume'].iloc[-1]
-            indicators['volume_ratio'] = indicators['volume_current'] / indicators['volume_sma'] if indicators['volume_sma'] > 0 else 1
-            
-            indicators['order_blocks'] = self.smart_money.find_order_blocks(df)
-            indicators['fvgs'] = self.smart_money.find_fair_value_gaps(df)
-            indicators['market_structure'] = self.smart_money.analyze_market_structure(df)
-            
-        except Exception as e:
-            print(f"⚠️ Erreur indicateurs: {e}")
-            return None
-        
-        return indicators
-    
-    def calculate_confluence_score(self, price, indicators, mtf_confluence, news_bias):
-        """Score de confluence 0-100"""
-        
-        score_components = {
-            'trend': 0,
-            'momentum': 0,
-            'volatility': 0,
-            'smart_money': 0,
-            'mtf': 0,
-            'news': 0,
-            'volume': 0
-        }
-        
-        direction = None
-        
-        if indicators['ema_9'] > indicators['ema_21'] > indicators['ema_50']:
-            score_components['trend'] = 20
-            direction = 'BUY'
-        elif indicators['ema_9'] < indicators['ema_21'] < indicators['ema_50']:
-            score_components['trend'] = 20
-            direction = 'SELL'
-        elif indicators['ema_9'] > indicators['ema_21']:
-            score_components['trend'] = 10
-            if direction is None:
-                direction = 'BUY'
-        elif indicators['ema_9'] < indicators['ema_21']:
-            score_components['trend'] = 10
-            if direction is None:
-                direction = 'SELL'
-        
-        momentum_score = 0
-        
-        if direction == 'BUY' and 30 < indicators['rsi'] < 50:
-            momentum_score += 7
-        elif direction == 'SELL' and 50 < indicators['rsi'] < 70:
-            momentum_score += 7
-        
-        if direction == 'BUY' and indicators['macd_histogram'] > 0:
-            momentum_score += 7
-        elif direction == 'SELL' and indicators['macd_histogram'] < 0:
-            momentum_score += 7
-        
-        if direction == 'BUY' and indicators['stoch_k'] < 30:
-            momentum_score += 6
-        elif direction == 'SELL' and indicators['stoch_k'] > 70:
-            momentum_score += 6
-        
-        score_components['momentum'] = momentum_score
-        
-        if 0.5 < indicators['volume_ratio'] < 2.0:
-            score_components['volatility'] = 10
-        else:
-            score_components['volatility'] = 5
-        
-        sm_score = 0
-        
-        if indicators['market_structure'] == 'BULLISH_STRUCTURE' and direction == 'BUY':
-            sm_score += 8
-        elif indicators['market_structure'] == 'BEARISH_STRUCTURE' and direction == 'SELL':
-            sm_score += 8
-        
-        for ob in indicators['order_blocks']:
-            if direction == 'BUY' and ob['type'] == 'BULLISH_OB':
-                if abs(price - ob['zone_low']) / price < 0.002:
-                    sm_score += 6
-                    break
-            elif direction == 'SELL' and ob['type'] == 'BEARISH_OB':
-                if abs(price - ob['zone_high']) / price < 0.002:
-                    sm_score += 6
-                    break
-        
-        for fvg in indicators['fvgs']:
-            if direction == 'BUY' and fvg['type'] == 'BULLISH_FVG':
-                if fvg['bottom'] < price < fvg['top']:
-                    sm_score += 6
-                    break
-            elif direction == 'SELL' and fvg['type'] == 'BEARISH_FVG':
-                if fvg['bottom'] < price < fvg['top']:
-                    sm_score += 6
-                    break
-        
-        score_components['smart_money'] = min(sm_score, 20)
-        
-        if mtf_confluence['direction'] == direction:
-            score_components['mtf'] = min(15, mtf_confluence['strength'] * 0.15)
-        
-        news_sentiment = news_bias['sentiment']
-        if news_sentiment['bias'] == 'bullish' and direction == 'BUY':
-            score_components['news'] = min(10, news_sentiment['confidence'] * 0.1)
-        elif news_sentiment['bias'] == 'bearish' and direction == 'SELL':
-            score_components['news'] = min(10, news_sentiment['confidence'] * 0.1)
-        
-        if indicators['volume_ratio'] > 1.2:
-            score_components['volume'] = 5
-        elif indicators['volume_ratio'] > 1.0:
-            score_components['volume'] = 3
-        
-        total_score = sum(score_components.values())
-        
-        return {
-            'total_score': min(total_score, 100),
-            'direction': direction,
-            'breakdown': score_components
-        }
-    
-    def generate_signal_mt5(self, symbol):
-        """Génère un signal pour un symbole MT5"""
-        
+    def get_data(self, timeframe=mt5.TIMEFRAME_M5, bars=500):
+        """Récupère les données Gold"""
         if not self.mt5 or not self.mt5.connected:
             return None
         
-        if not mt5.symbol_select(symbol, True):
+        if not mt5.symbol_select(self.symbol, True):
             return None
         
-        mtf_data = self.mtf_analyzer.get_mtf_data(symbol, bars=500)
-        
-        if not mtf_data or 'M5' not in mtf_data:
+        rates = mt5.copy_rates_from_pos(self.symbol, timeframe, 0, bars)
+        if rates is None or len(rates) == 0:
             return None
         
-        news_bias = self.news_analyzer.get_news_bias_for_symbol(symbol)
-        mtf_trends = self.mtf_analyzer.analyze_trend_mtf(mtf_data)
-        mtf_confluence = self.mtf_analyzer.calculate_mtf_confluence(mtf_trends)
+        df = pd.DataFrame(rates)
+        df['time'] = pd.to_datetime(df['time'], unit='s')
+        return df
+    
+    def calculate_smc_score(self, price, smc_data, fib_data):
+        """🎯 Score SMC/Liquidity/Fibo (0-100) - VERSION SIMPLIFIÉE"""
         
-        # ✅ SCALPING : Utiliser M5 au lieu de H1
-        df_m5 = mtf_data['M5']
-        indicators = self.calculate_indicators(df_m5)
+        score = 0
+        direction = None
+        details = []
         
-        if not indicators:
+        # ============================================
+        # 1. LIQUIDITY SWEEPS (30 points max)
+        # ============================================
+        sweeps = smc_data['sweeps']
+        recent_sweeps = [s for s in sweeps if s['distance'] <= 10]
+        
+        if recent_sweeps:
+            last_sweep = recent_sweeps[-1]
+            
+            if last_sweep['type'] == 'BULLISH_SWEEP':
+                score += 30
+                direction = 'BUY'
+                details.append(f"✅ Bullish Sweep détecté (niveau {last_sweep['level']:.2f})")
+            
+            elif last_sweep['type'] == 'BEARISH_SWEEP':
+                score += 30
+                direction = 'SELL'
+                details.append(f"✅ Bearish Sweep détecté (niveau {last_sweep['level']:.2f})")
+        
+        # ============================================
+        # 2. FIBONACCI OTE (25 points max)
+        # ============================================
+        if fib_data:
+            if fib_data['in_bullish_ote']:
+                score += 25
+                if direction is None:
+                    direction = 'BUY'
+                details.append(f"✅ Prix dans OTE haussier (0.618-0.786)")
+            
+            elif fib_data['in_bearish_ote']:
+                score += 25
+                if direction is None:
+                    direction = 'SELL'
+                details.append(f"✅ Prix dans OTE baissier (0.618-0.786)")
+            
+            # Proximité aux niveaux Fib (10 points bonus)
+            elif fib_data['dist_to_618'] < 0.5 or fib_data['dist_to_786'] < 0.5:
+                score += 10
+                details.append(f"✅ Proche d'un niveau Fibonacci clé")
+        
+        # ============================================
+        # 3. ORDER BLOCKS (15 points max)
+        # ============================================
+        order_blocks = smc_data['order_blocks']
+        recent_obs = [ob for ob in order_blocks if len(smc_data['df']) - ob['candle_index'] <= 50]
+        
+        if recent_obs:
+            for ob in recent_obs[-3:]:
+                # Prix proche d'un OB
+                dist_to_ob = min(
+                    abs(price - ob['zone_high']) / price,
+                    abs(price - ob['zone_low']) / price
+                ) * 100
+                
+                if dist_to_ob < 0.5:
+                    if ob['type'] == 'BULLISH_OB' and (direction == 'BUY' or direction is None):
+                        score += 15
+                        direction = 'BUY'
+                        details.append(f"✅ Prix sur Order Block haussier")
+                        break
+                    
+                    elif ob['type'] == 'BEARISH_OB' and (direction == 'SELL' or direction is None):
+                        score += 15
+                        direction = 'SELL'
+                        details.append(f"✅ Prix sur Order Block baissier")
+                        break
+        
+        # ============================================
+        # 4. FAIR VALUE GAPS (10 points max)
+        # ============================================
+        fvgs = smc_data['fvgs']
+        recent_fvgs = [f for f in fvgs if len(smc_data['df']) - f['candle_index'] <= 30]
+        
+        for fvg in recent_fvgs:
+            # Prix dans un FVG
+            if fvg['bottom'] <= price <= fvg['top']:
+                if fvg['type'] == 'BULLISH_FVG' and (direction == 'BUY' or direction is None):
+                    score += 10
+                    direction = 'BUY'
+                    details.append(f"✅ Prix dans Fair Value Gap haussier")
+                    break
+                
+                elif fvg['type'] == 'BEARISH_FVG' and (direction == 'SELL' or direction is None):
+                    score += 10
+                    direction = 'SELL'
+                    details.append(f"✅ Prix dans Fair Value Gap baissier")
+                    break
+        
+        # ============================================
+        # 5. EQUAL HIGHS/LOWS (10 points max)
+        # ============================================
+        equal_levels = smc_data['equal_levels']
+        
+        for eh in equal_levels['equal_highs']:
+            dist = abs(price - eh['level']) / price * 100
+            if dist < 0.3:
+                score += 10
+                if direction is None or direction == 'SELL':
+                    direction = 'SELL'
+                details.append(f"✅ Prix proche Equal Highs (liquidity pool)")
+                break
+        
+        for el in equal_levels['equal_lows']:
+            dist = abs(price - el['level']) / price * 100
+            if dist < 0.3:
+                score += 10
+                if direction is None or direction == 'BUY':
+                    direction = 'BUY'
+                details.append(f"✅ Prix proche Equal Lows (liquidity pool)")
+                break
+        
+        # ============================================
+        # 6. PREMIUM/DISCOUNT ZONE (10 points max)
+        # ============================================
+        pd = smc_data['premium_discount']
+        if pd:
+            if direction == 'BUY' and pd['quality'] in ['GOOD_BUYS', 'EXCELLENT_BUYS']:
+                score += 10
+                details.append(f"✅ Achat en zone Discount ({pd['position']:.0f}%)")
+            
+            elif direction == 'SELL' and pd['quality'] == 'EXCELLENT_SELLS':
+                score += 10
+                details.append(f"✅ Vente en zone Premium ({pd['position']:.0f}%)")
+        
+        # Si pas de direction claire, prendre le BOS
+        if direction is None and smc_data['bos']:
+            if smc_data['bos']['type'] == 'BULLISH_BOS':
+                direction = 'BUY'
+                score += 5
+                details.append(f"✅ Break of Structure haussier")
+            elif smc_data['bos']['type'] == 'BEARISH_BOS':
+                direction = 'SELL'
+                score += 5
+                details.append(f"✅ Break of Structure baissier")
+        
+        return {
+            'score': score,
+            'direction': direction,
+            'details': details
+        }
+    
+    def generate_signal(self):
+        """Génère un signal GOLD"""
+        
+        print(f"\n🔍 Analyse GOLD en cours...")
+        
+        # Récupère les données
+        df = self.get_data(mt5.TIMEFRAME_M5, 500)
+        if df is None or len(df) < 200:
+            print(f"❌ Pas assez de données")
             return None
         
-        current_price = df_m5['close'].iloc[-1]
+        current_price = df['close'].iloc[-1]
+        print(f"💰 Prix Gold: ${current_price:.2f}")
         
-        confluence = self.calculate_confluence_score(
-            current_price,
-            indicators,
-            mtf_confluence,
-            news_bias
-        )
+        # Analyse SMC
+        sweeps = self.smc.detect_liquidity_sweeps(df)
+        equal_levels = self.smc.find_equal_highs_lows(df)
+        bos = self.smc.detect_break_of_structure(df)
+        order_blocks = self.smc.find_order_blocks(df)
+        fvgs = self.smc.find_fair_value_gaps(df)
+        premium_discount = self.smc.calculate_premium_discount(df)
         
-        direction = confluence['direction']
-        confidence = confluence['total_score']
+        # Analyse Fibonacci
+        fib_data = self.fib.find_optimal_trade_entry(df)
         
-        # ✅ SÉLECTIF : Confiance minimum 75%
-        if confidence < 75:
+        smc_data = {
+            'sweeps': sweeps,
+            'equal_levels': equal_levels,
+            'bos': bos,
+            'order_blocks': order_blocks,
+            'fvgs': fvgs,
+            'premium_discount': premium_discount,
+            'df': df
+        }
+        
+        # Calcul du score
+        result = self.calculate_smc_score(current_price, smc_data, fib_data)
+        
+        direction = result['direction']
+        score = result['score']
+        
+        print(f"📊 Direction: {direction}")
+        print(f"📊 Score SMC: {score}/100")
+        
+        for detail in result['details']:
+            print(f"   {detail}")
+        
+        # ✅ SEUIL 40% (très accessible pour avoir 5-6 signaux/jour)
+        if score < 40:
+            print(f"⚠️ Score trop bas ({score}/100 < 40)")
             return None
         
-        atr = indicators['atr']
+        if direction is None:
+            print(f"⚠️ Pas de direction claire")
+            return None
         
-        # ✅ SCALPING : TP plus courts
+        print(f"✅ Signal valide !")
+        
+        # Calcul ATR pour SL/TP
+        high_low = df['high'] - df['low']
+        high_close = np.abs(df['high'] - df['close'].shift())
+        low_close = np.abs(df['low'] - df['close'].shift())
+        ranges = pd.concat([high_low, high_close, low_close], axis=1)
+        true_range = ranges.max(axis=1)
+        atr = true_range.rolling(14).mean().iloc[-1]
+        
+        # Calcul entry/SL/TP
         if direction == 'BUY':
             entry = current_price
-            sl = entry - (1 * atr)      # SL plus serré
-            tp1 = entry + (1 * atr)      # TP1 = scalping rapide
-            tp2 = entry + (1.5 * atr)    # TP2 = 15-30 min
-            tp3 = entry + (2 * atr)      # TP3 = max 1h
-        else:
+            sl = entry - (1.5 * atr)  # SL plus large pour Gold
+            tp1 = entry + (1.5 * atr)
+            tp2 = entry + (2.5 * atr)
+            tp3 = entry + (3.5 * atr)
+        else:  # SELL
             entry = current_price
-            sl = entry + (1 * atr)       # SL plus serré
-            tp1 = entry - (1 * atr)      # TP1 = scalping rapide
-            tp2 = entry - (1.5 * atr)    # TP2 = 15-30 min
-            tp3 = entry - (2 * atr)      # TP3 = max 1h
+            sl = entry + (1.5 * atr)
+            tp1 = entry - (1.5 * atr)
+            tp2 = entry - (2.5 * atr)
+            tp3 = entry - (3.5 * atr)
         
+        # Calcul lot size
         account_balance = self.mt5.get_account_metrics()['balance']
         risk_amount = account_balance * (self.risk_percent / 100)
         stop_distance = abs(entry - sl)
@@ -720,7 +732,7 @@ class UniversalSignalEngine:
         lot_size = max(0.01, min(round(lot_size, 2), 10.0))
         
         signal = {
-            'symbol': symbol,
+            'symbol': self.symbol,
             'direction': direction,
             'entry': entry,
             'sl': sl,
@@ -728,407 +740,171 @@ class UniversalSignalEngine:
             'tp2': tp2,
             'tp3': tp3,
             'lot_size': lot_size,
-            'confidence': confidence,
+            'confidence': score,
+            'strategy': 'SMC_LIQUIDITY_FIBO',
             'market_type': 'mt5',
-            'confluence_breakdown': confluence['breakdown'],
-            'indicators': {
-                'rsi': indicators['rsi'],
-                'macd': indicators['macd_histogram'],
-                'atr': atr,
-                'market_structure': indicators['market_structure'],
-                'ema_alignment': 'BULLISH' if indicators['ema_9'] > indicators['ema_21'] else 'BEARISH'
+            'smc_analysis': {
+                'sweeps_count': len(sweeps),
+                'liquidity_pools': len(equal_levels['equal_highs']) + len(equal_levels['equal_lows']),
+                'order_blocks': len(order_blocks),
+                'fvgs': len(fvgs),
+                'bos': bos['type'] if bos else None,
+                'premium_discount': premium_discount['zone'] if premium_discount else None,
+                'in_ote': fib_data['in_bullish_ote'] if direction == 'BUY' else fib_data['in_bearish_ote'] if fib_data else False
             },
-            'mtf_analysis': {
-                'confluence': mtf_confluence['direction'],
-                'strength': mtf_confluence['strength'],
-                'aligned_tfs': mtf_confluence['aligned_timeframes']
-            },
-            'news_analysis': news_bias['sentiment'],
-            'smart_money': {
-                'order_blocks': len(indicators['order_blocks']),
-                'fvgs': len(indicators['fvgs']),
-                'structure': indicators['market_structure']
-            },
-            'timestamp': datetime.now(),
-            'warning': None
-        }
-        
-        return signal
-    
-    def generate_signal_crypto(self, symbol):
-        """Génère un signal pour une crypto"""
-        
-        if not self.crypto or not self.crypto.connected:
-            return None
-        
-        mtf_data = self.crypto.get_mtf_data_crypto(symbol, bars=500)
-        
-        if not mtf_data or 'M5' not in mtf_data:
-            return None
-        
-        news_bias = self.news_analyzer.get_news_bias_for_symbol(symbol)
-        
-        mtf_trends = {}
-        for tf_name, df in mtf_data.items():
-            if len(df) < 200:
-                continue
-            
-            sma_20 = df['close'].rolling(20).mean().iloc[-1]
-            sma_50 = df['close'].rolling(50).mean().iloc[-1]
-            sma_200 = df['close'].rolling(200).mean().iloc[-1]
-            current = df['close'].iloc[-1]
-            
-            if current > sma_20 > sma_50 > sma_200:
-                score = 100
-            elif current > sma_20 > sma_50:
-                score = 75
-            elif current < sma_20 < sma_50 < sma_200:
-                score = -100
-            elif current < sma_20 < sma_50:
-                score = -75
-            else:
-                score = 0
-            
-            mtf_trends[tf_name] = {'score': score}
-        
-        weights = {'M5': 2, 'M15': 3, 'M30': 4, 'H1': 5, 'H4': 7, 'D1': 10}
-        total_score = 0
-        total_weight = 0
-        
-        for tf_name, trend_data in mtf_trends.items():
-            weight = weights.get(tf_name, 1)
-            total_score += trend_data['score'] * weight
-            total_weight += weight
-        
-        if total_weight == 0:
-            mtf_confluence = {'score': 0, 'direction': 'NEUTRAL', 'strength': 0, 'aligned_timeframes': 0}
-        else:
-            confluence_score = total_score / total_weight
-            
-            if confluence_score > 60:
-                direction_mtf = 'BUY'
-            elif confluence_score < -60:
-                direction_mtf = 'SELL'
-            else:
-                direction_mtf = 'NEUTRAL'
-            
-            mtf_confluence = {
-                'score': confluence_score,
-                'direction': direction_mtf,
-                'strength': min(abs(confluence_score), 100),
-                'aligned_timeframes': sum(1 for t in mtf_trends.values() if abs(t['score']) > 60)
-            }
-        
-        # ✅ SCALPING : Utiliser M5
-        df_m5 = mtf_data['M5']
-        indicators = self.calculate_indicators(df_m5)
-        
-        if not indicators:
-            return None
-        
-        current_price = df_m5['close'].iloc[-1]
-        
-        confluence = self.calculate_confluence_score(
-            current_price,
-            indicators,
-            mtf_confluence,
-            news_bias
-        )
-        
-        direction = confluence['direction']
-        confidence = confluence['total_score']
-        
-        # ✅ SÉLECTIF : Confiance minimum 75%
-        if confidence < 75:
-            return None
-        
-        atr = indicators['atr']
-        
-        # ✅ SCALPING : TP plus courts
-        if direction == 'BUY':
-            entry = current_price
-            sl = entry - (1 * atr)
-            tp1 = entry + (1 * atr)
-            tp2 = entry + (1.5 * atr)
-            tp3 = entry + (2 * atr)
-        else:
-            entry = current_price
-            sl = entry + (1 * atr)
-            tp1 = entry - (1 * atr)
-            tp2 = entry - (1.5 * atr)
-            tp3 = entry - (2 * atr)
-        
-        lot_size = 0.01
-        
-        signal = {
-            'symbol': symbol,
-            'direction': direction,
-            'entry': entry,
-            'sl': sl,
-            'tp1': tp1,
-            'tp2': tp2,
-            'tp3': tp3,
-            'lot_size': lot_size,
-            'confidence': confidence,
-            'market_type': 'crypto',
-            'confluence_breakdown': confluence['breakdown'],
-            'indicators': {
-                'rsi': indicators['rsi'],
-                'macd': indicators['macd_histogram'],
-                'atr': atr,
-                'market_structure': indicators['market_structure'],
-                'ema_alignment': 'BULLISH' if indicators['ema_9'] > indicators['ema_21'] else 'BEARISH'
-            },
-            'mtf_analysis': {
-                'confluence': mtf_confluence['direction'],
-                'strength': mtf_confluence['strength'],
-                'aligned_tfs': mtf_confluence['aligned_timeframes']
-            },
-            'news_analysis': news_bias['sentiment'],
-            'smart_money': {
-                'order_blocks': len(indicators['order_blocks']),
-                'fvgs': len(indicators['fvgs']),
-                'structure': indicators['market_structure']
-            },
-            'timestamp': datetime.now(),
-            'warning': None
+            'details': result['details'],
+            'timestamp': datetime.now()
         }
         
         return signal
 
 
 # ============================================================================
-# CLASSE 7: HYBRID BOT (PRINCIPAL)
+# CLASSE 5: GOLD ULTRA BOT
 # ============================================================================
 
-class HybridUltraBot:
-    """Bot Hybride MT5 + Crypto avec ML Avancé"""
+class GoldUltraBot:
+    """Gold Ultra Bot v11.0 - SMC/Liquidity/Fibo Strategy"""
     
     def __init__(self):
         print("\n" + "="*70)
-        print("🌟 HYBRID ULTRA BOT v9.0 - SCALPING MODE")
+        print("🏆 GOLD ULTRA BOT v11.0 - SMC/LIQUIDITY/FIBONACCI STRATEGY")
         print("="*70)
+        print("🎯 Focus: XAUUSD (Gold) uniquement")
+        print("📈 Stratégie: Smart Money + Liquidity Pools + Fibonacci")
+        print("⚡ Objectif: 5-6 signaux/jour minimum")
+        print("🔥 Seuil: 40% (agressif mais smart)")
+        print("="*70 + "\n")
         
+        # Connexion MT5
         self.mt5 = MT5LiveConnection()
         self.mt5_connected = self.mt5.connect()
         
-        self.crypto = CryptoConnector() if CCXT_AVAILABLE else None
+        if not self.mt5_connected:
+            print("❌ MT5 non connecté - Le bot ne peut pas fonctionner")
+            return
         
-        self.signal_engine = UniversalSignalEngine(self.mt5, self.crypto)
+        # Signal Engine
+        self.signal_engine = GoldSignalEngine(self.mt5)
         
-        self.mt5_symbols = ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY']
-        self.crypto_symbols = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT']
-        
-        # 🔥 ML AVANCÉ
+        # ML (optionnel)
         if ML_AVAILABLE:
             self.ml_engine = AdvancedMLEngine()
-            print("🤖 ML Engine Avancé initialisé")
+            print("🤖 ML Engine activé")
         else:
             self.ml_engine = None
         
+        # Stats
         self.signals_generated = []
         self.active_signal_ids = []
         self.performance_stats = {
             'total_signals': 0,
             'high_confidence_signals': 0,
-            'ultra_high_confidence': 0,
-            'signals_by_market': {'mt5': 0, 'crypto': 0},
-            'signals_by_symbol': {}
+            'ultra_high_signals': 0,
+            'avg_confidence': 0,
+            'signals_by_market': {'mt5': 0, 'crypto': 0}
         }
         
-        self._print_status()
-    
-    def _print_status(self):
-        print("\n📊 STATUS:")
-        print("-" * 50)
-        
-        if self.mt5_connected:
-            metrics = self.mt5.get_account_metrics()
-            print(f"✅ MT5 Connecté - #{self.mt5.account_info.login}")
-            print(f"💰 Balance: ${metrics['balance']:.2f}")
-            print(f"   Symboles: {', '.join(self.mt5_symbols)}")
-        else:
-            print("⚠️ MT5 non connecté")
-        
-        if self.crypto and self.crypto.connected:
-            print(f"✅ Binance Connecté")
-            print(f"💎 Cryptos: {', '.join(self.crypto_symbols)}")
-        else:
-            print("⚠️ Crypto non disponible")
-        
-        # 🔥 Stats ML
-        if self.ml_engine:
-            print(get_ml_stats_summary(self.ml_engine))
-        
-        print("="*70 + "\n")
+        print("✅ Bot initialisé et prêt\n")
     
     def print_signal(self, signal):
-        """Affiche le signal avec infos ML"""
+        """Affiche le signal"""
         direction_emoji = "🟢" if signal['direction'] == 'BUY' else "🔴"
-        market_emoji = "📊" if signal['market_type'] == 'mt5' else "💎"
-        
-        # 🔥 Informations ML si disponibles
-        ml_info = ""
-        if 'ml_probability' in signal:
-            ml_info = f"""
-🤖 ANALYSE ML:
-  • Probabilité succès: {signal['ml_probability']:.1f}%
-  • {signal['ml_reason']}
-  • Recommandation: {signal['ml_recommendation']}
-  • Confiance ajustée: {signal.get('confidence_adjusted', signal['confidence']):.1f}%
-"""
         
         print(f"""
 {'='*70}
-{market_emoji} SIGNAL {signal['symbol']} - CONFIANCE {signal['confidence']:.1f}%
+{direction_emoji} SIGNAL GOLD {signal['direction']} - CONFIANCE {signal['confidence']:.0f}%
 {'='*70}
 
-{direction_emoji} DIRECTION: {signal['direction']}
-💰 Entrée: ${signal['entry']:.2f}
-
-🎯 TAKE PROFITS (SCALPING):
-  • TP1: ${signal['tp1']:.2f} (RR 1:1) - 5-15 min
-  • TP2: ${signal['tp2']:.2f} (RR 1.5:1) - 15-30 min
-  • TP3: ${signal['tp3']:.2f} (RR 2:1) - max 1h
-
+💰 ENTRÉE: ${signal['entry']:.2f}
 🛡️ STOP LOSS: ${signal['sl']:.2f}
-📊 Lot: {signal['lot_size']}
 
-📈 ANALYSE:
-  • RSI: {signal['indicators']['rsi']:.1f}
-  • MACD: {'Haussier' if signal['indicators']['macd'] > 0 else 'Baissier'}
-  • Structure: {signal['indicators']['market_structure']}
+🎯 TAKE PROFITS:
+  • TP1: ${signal['tp1']:.2f} (RR 1:1.5)
+  • TP2: ${signal['tp2']:.2f} (RR 1:2.5)
+  • TP3: ${signal['tp3']:.2f} (RR 1:3.5)
 
-🔄 MULTI-TF:
-  • Confluence: {signal['mtf_analysis']['confluence']}
-  • Force: {signal['mtf_analysis']['strength']:.1f}%
-  • TFs alignées: {signal['mtf_analysis']['aligned_tfs']}
-{ml_info}
-📊 SCORE (Total: {signal['confidence']:.1f}/100):
-  • Tendance: {signal['confluence_breakdown']['trend']:.1f}/20
-  • Momentum: {signal['confluence_breakdown']['momentum']:.1f}/20
-  • Smart Money: {signal['confluence_breakdown']['smart_money']:.1f}/20
-  • Multi-TF: {signal['confluence_breakdown']['mtf']:.1f}/15
-  • News: {signal['confluence_breakdown']['news']:.1f}/10
-  • Volatilité: {signal['confluence_breakdown']['volatility']:.1f}/10
-  • Volume: {signal['confluence_breakdown']['volume']:.1f}/5
+📊 LOT SIZE: {signal['lot_size']}
 
+🔍 ANALYSE SMC:
+  • Liquidity Sweeps: {signal['smc_analysis']['sweeps_count']}
+  • Liquidity Pools: {signal['smc_analysis']['liquidity_pools']}
+  • Order Blocks: {signal['smc_analysis']['order_blocks']}
+  • Fair Value Gaps: {signal['smc_analysis']['fvgs']}
+  • Break of Structure: {signal['smc_analysis']['bos'] or 'None'}
+  • Zone: {signal['smc_analysis']['premium_discount'] or 'N/A'}
+  • Dans OTE Fibo: {'✅' if signal['smc_analysis']['in_ote'] else '❌'}
+
+💡 RAISONS DU SIGNAL:
+""")
+        for detail in signal['details']:
+            print(f"  {detail}")
+        
+        print(f"""
 ⏰ {signal['timestamp'].strftime('%Y-%m-%d %H:%M:%S')}
 {'='*70}
 """)
     
-    def scan_all_markets(self):
-        """Scanne tous les marchés - VERSION SCALPING (1 seul signal)"""
-        print(f"\n🔍 SCAN SCALPING - {datetime.now().strftime('%H:%M:%S')}")
+    def scan_gold(self):
+        """Scanne Gold"""
+        print(f"\n🔍 SCAN GOLD - {datetime.now().strftime('%H:%M:%S')}")
         print("="*70)
         
-        all_signals = []  # ✅ Collecter tous les signaux
+        signal = self.signal_engine.generate_signal()
         
-        if self.mt5_connected:
-            print("\n📊 MT5 Markets:")
-            for symbol in self.mt5_symbols:
-                signal = self.signal_engine.generate_signal_mt5(symbol)
-                
-                if signal:
-                    all_signals.append(signal)
-                    emoji = "🟢" if signal['confidence'] >= 80 else "🟡"
-                    print(f"  {emoji} {symbol}: {signal['confidence']:.0f}%")
-                else:
-                    print(f"  ⚪ {symbol}: Pas de signal haute confiance")
-        
-        if self.crypto and self.crypto.connected:
-            print("\n💎 Crypto Markets:")
-            for symbol in self.crypto_symbols:
-                signal = self.signal_engine.generate_signal_crypto(symbol)
-                
-                if signal:
-                    all_signals.append(signal)
-                    emoji = "🟢" if signal['confidence'] >= 80 else "🟡"
-                    print(f"  {emoji} {symbol}: {signal['confidence']:.0f}%")
-                else:
-                    print(f"  ⚪ {symbol}: Pas de signal haute confiance")
-        
-        print("\n" + "="*70)
-        
-        # ✅ FILTRER : 1 seul signal (le meilleur)
-        if not all_signals:
-            print("\n⚠️ Aucun signal haute confiance (>75%) détecté")
+        if not signal:
+            print("\n⚠️ Aucun signal >40% détecté\n")
             return None
         
-        # ✅ Trier par confiance décroissante
-        all_signals.sort(key=lambda x: x['confidence'], reverse=True)
-        best_signal = all_signals[0]
-        
-        print(f"\n🏆 MEILLEUR SIGNAL: {best_signal['symbol']} ({best_signal['confidence']:.0f}%)")
-        
-        # ✅ COOLDOWN : vérifier qu'on n'a pas déjà un signal récent sur ce symbole
-        recent_signals = [s for s in self.signals_generated[-5:] 
-                         if s['symbol'] == best_signal['symbol']]
-        
-        if recent_signals:
-            last_signal_time = recent_signals[-1]['timestamp']
+        # Cooldown: évite les signaux trop rapprochés
+        if self.signals_generated:
+            last_signal_time = self.signals_generated[-1]['timestamp']
             time_diff = datetime.now() - last_signal_time
             
-            if time_diff.total_seconds() < 1800:  # ✅ Cooldown 30 min
+            if time_diff.total_seconds() < 1200:  # 20 min cooldown
                 minutes_ago = int(time_diff.total_seconds() // 60)
-                print(f"\n⏰ Signal sur {best_signal['symbol']} trop récent (il y a {minutes_ago} min)")
-                print(f"   Cooldown: 30 minutes entre signaux sur même symbole")
-                print(f"   Prochain signal possible dans {30 - minutes_ago} min")
+                print(f"\n⏰ Cooldown actif (dernier signal il y a {minutes_ago} min)")
+                print(f"   Prochain signal possible dans {20 - minutes_ago} min\n")
                 return None
         
-        # 🔥 ENRICHISSEMENT ML
+        # ML enhancement (optionnel)
         if self.ml_engine and self.ml_engine.model is not None:
-            best_signal = self.ml_engine.enhance_signal(best_signal)
+            signal = self.ml_engine.enhance_signal(signal)
             
-            print(f"\n🤖 ANALYSE ML:")
-            print(f"   {best_signal['ml_message']}")
-            print(f"   {best_signal['ml_reason']}")
-            
-            # 🔥 REJETER si ML recommande
-            if best_signal.get('ml_recommendation') == 'REJECT':
-                print(f"\n⛔ Signal rejeté par le ML - Confiance insuffisante")
-                print(f"   Confiance ajustée: {best_signal.get('confidence_adjusted', 0):.1f}%")
-                print(f"   Seuil ML: {self.ml_engine.config['confidence_threshold']:.0f}%\n")
-                print("="*70)
+            if signal.get('ml_recommendation') == 'REJECT':
+                print(f"\n⛔ Signal rejeté par ML\n")
                 return None
         
         # Stats
         self.performance_stats['total_signals'] += 1
+        self.performance_stats['signals_by_market']['mt5'] += 1
         
-        if best_signal['confidence'] >= 75:
+        if signal['confidence'] >= 60:
             self.performance_stats['high_confidence_signals'] += 1
+        if signal['confidence'] >= 80:
+            self.performance_stats['ultra_high_signals'] += 1
         
-        if best_signal['confidence'] >= 85:
-            self.performance_stats['ultra_high_confidence'] += 1
+        confidences = [s['confidence'] for s in self.signals_generated] + [signal['confidence']]
+        self.performance_stats['avg_confidence'] = sum(confidences) / len(confidences)
         
-        market_type = best_signal['market_type']
-        self.performance_stats['signals_by_market'][market_type] += 1
+        # Affichage
+        self.print_signal(signal)
+        self.signals_generated.append(signal)
         
-        symbol = best_signal['symbol']
-        if symbol not in self.performance_stats['signals_by_symbol']:
-            self.performance_stats['signals_by_symbol'][symbol] = 0
-        self.performance_stats['signals_by_symbol'][symbol] += 1
-        
-        self.print_signal(best_signal)
-        self.signals_generated.append(best_signal)
-        
-        # 🔥 ENREGISTRER dans ML Engine
+        # ML tracking
         if self.ml_engine:
-            signal_id = self.ml_engine.track_signal(best_signal)
+            signal_id = self.ml_engine.track_signal(signal)
             self.active_signal_ids.append(signal_id)
-            print(f"\n🤖 Signal #{signal_id} enregistré dans l'historique ML")
-            print(f"📋 Total signaux: {len(self.ml_engine.signals_history)}")
-            
-            if os.path.exists('data/hybrid_signals_history.json'):
-                print(f"✅ Fichier: data/hybrid_signals_history.json")
-            
-            # 🔥 AUTO-ENTRAÎNEMENT
             auto_train_if_needed(self.ml_engine, verbose=True)
         
-        return best_signal
+        return signal
+    
+    def scan_all_markets(self):
+        """✅ Alias pour compatibilité avec l'interface web"""
+        return self.scan_gold()
     
     def update_tracked_signals(self):
-        """Update signaux ML"""
+        """Update des signaux ML"""
         if not self.ml_engine:
             return
         
@@ -1136,31 +912,19 @@ class HybridUltraBot:
             signal = next((s for s in self.ml_engine.signals_history if s['id'] == signal_id), None)
             if signal and signal['status'] == 'ACTIVE':
                 try:
-                    if signal.get('market_type') == 'crypto' and self.crypto and self.crypto.connected:
-                        df = self.crypto.get_ohlcv(signal['symbol'], '1h', 1)
-                        if df is not None and len(df) > 0:
-                            current_price = df['close'].iloc[-1]
-                        else:
-                            continue
-                    elif self.mt5_connected:
-                        rates = mt5.copy_rates_from_pos(signal['symbol'], mt5.TIMEFRAME_M5, 0, 1)
-                        if rates is not None and len(rates) > 0:
-                            current_price = rates[0]['close']
-                        else:
-                            continue
-                    else:
-                        continue
-                    
-                    status = self.ml_engine.update_signal_outcome(signal_id, current_price)
-                    
-                    if status and status != 'ACTIVE':
-                        self.active_signal_ids.remove(signal_id)
-                        print(f"📊 Signal #{signal_id}: {status} - P&L: {signal['profit_loss']:.2f}%")
+                    rates = mt5.copy_rates_from_pos(signal['symbol'], mt5.TIMEFRAME_M5, 0, 1)
+                    if rates is not None and len(rates) > 0:
+                        current_price = rates[0]['close']
+                        status = self.ml_engine.update_signal_outcome(signal_id, current_price)
+                        
+                        if status and status != 'ACTIVE':
+                            self.active_signal_ids.remove(signal_id)
+                            print(f"📊 Signal #{signal_id}: {status}")
                 except:
                     pass
     
     def get_dashboard_data(self):
-        """Données pour dashboard avec stats ML avancées"""
+        """Données pour dashboard"""
         
         if not self.mt5_connected:
             return {
@@ -1170,18 +934,7 @@ class HybridUltraBot:
                 'active_signals': [],
                 'signals_history': [],
                 'full_history': [],
-                'ml_stats': {
-                    'win_rate': 0,
-                    'total_signals': 0,
-                    'tp1_reached': 0,
-                    'tp2_reached': 0,
-                    'tp3_reached': 0,
-                    'sl_hit': 0,
-                    'model_trained': False,
-                    'model_accuracy': 0,
-                    'ml_win_rate': 0,
-                    'confidence_threshold': 50
-                },
+                'ml_stats': {},
                 'performance': self.performance_stats,
                 'last_update': datetime.now().isoformat()
             }
@@ -1191,19 +944,16 @@ class HybridUltraBot:
         
         ml_report = self.ml_engine.get_performance_report() if self.ml_engine else None
         
-        # Signaux récents
         signals_json = []
-        for s in self.signals_generated[-10:]:
+        for s in self.signals_generated[-20:]:  # 20 derniers signaux
             signal_copy = s.copy()
             if isinstance(signal_copy.get('timestamp'), datetime):
                 signal_copy['timestamp'] = signal_copy['timestamp'].isoformat()
             signals_json.append(signal_copy)
         
-        # 🔥 Historique complet
         full_history = []
         if self.ml_engine and self.ml_engine.signals_history:
             full_history = self.ml_engine.signals_history.copy()
-            print(f"📊 Dashboard: {len(full_history)} signaux dans l'historique")
         
         return {
             'connected': True,
@@ -1223,29 +973,19 @@ class HybridUltraBot:
                 'tp2_reached': ml_report['tp2_reached'] if ml_report else 0,
                 'tp3_reached': ml_report['tp3_reached'] if ml_report else 0,
                 'sl_hit': ml_report['sl_hit'] if ml_report else 0,
-                # 🔥 Stats ML avancées
                 'model_trained': ml_report.get('model_trained', False) if ml_report else False,
-                'model_accuracy': ml_report.get('model_accuracy', 0) if ml_report else 0,
-                'ml_win_rate': ml_report.get('ml_win_rate', 0) if ml_report else 0,
-                'confidence_threshold': ml_report.get('confidence_threshold', 50) if ml_report else 50
-            },
+                'model_accuracy': ml_report.get('model_accuracy', 0) if ml_report else 0
+            } if ml_report else {},
             'performance': self.performance_stats,
             'last_update': datetime.now().isoformat()
         }
     
-    def scan_gold(self):
-        """Wrapper pour compatibilité"""
-        return self.scan_all_markets()
-    
     def run(self):
-        """Boucle principale - SCALPING MODE"""
-        print("\n🚀 Démarrage Hybrid Ultra Bot - MODE SCALPING")
-        print("🌟 Marchés: MT5 (GOLD, Forex) + Crypto (BTC, ETH, SOL)")
-        print("⚡ Scan toutes les 1 minute")
-        print("🎯 1 seul signal haute confiance (>75%) par scan")
-        print("⏰ TP: 15-30 min max (scalping)")
-        print("🛡️ Cooldown: 30 min entre signaux sur même symbole")
-        print("🤖 Machine Learning: Actif\n")
+        """Boucle principale"""
+        print("\n🚀 Démarrage Gold Ultra Bot v11.0")
+        print("🎯 Scan toutes les 2 minutes")
+        print("⏰ Cooldown: 20 min entre signaux")
+        print("🔥 Objectif: 5-6 signaux/jour\n")
         
         cycle = 0
         
@@ -1253,49 +993,48 @@ class HybridUltraBot:
             while True:
                 cycle += 1
                 
-                # ✅ SCALPING : Scanner toutes les minutes
-                if cycle % 12 == 1:  # 12 cycles de 5 sec = 1 minute
-                    self.scan_all_markets()
+                # Scan toutes les 2 minutes (24 scans/heure)
+                if cycle % 24 == 1:
+                    self.scan_gold()
                 
-                # Update signaux ML toutes les 30 secondes
+                # Update ML tracking
                 if cycle % 6 == 0:
                     self.update_tracked_signals()
                 
-                # Stats toutes les 15 minutes
-                if cycle % 180 == 0:
+                # Stats toutes les 3 heures
+                if cycle % 360 == 0:
                     print(f"""
-📊 STATS SCALPING:
+📊 STATISTIQUES:
   • Signaux totaux: {self.performance_stats['total_signals']}
-  • Haute confiance (>75%): {self.performance_stats['high_confidence_signals']}
-  • Ultra confiance (>85%): {self.performance_stats['ultra_high_confidence']}
-  • MT5: {self.performance_stats['signals_by_market']['mt5']}
-  • Crypto: {self.performance_stats['signals_by_market']['crypto']}
+  • Confiance >60%: {self.performance_stats['high_confidence_signals']}
+  • Confiance >80%: {self.performance_stats['ultra_high_signals']}
+  • Confiance moyenne: {self.performance_stats['avg_confidence']:.1f}%
 """)
-                    if self.performance_stats['signals_by_symbol']:
-                        print("  Par symbole:")
-                        for symbol, count in self.performance_stats['signals_by_symbol'].items():
-                            print(f"    - {symbol}: {count}")
-                    
-                    # 🔥 Stats ML
                     if self.ml_engine:
-                        print("\n" + get_ml_stats_summary(self.ml_engine))
-                    
-                    print()
+                        print(get_ml_stats_summary(self.ml_engine))
                 
-                time.sleep(5)
+                time.sleep(5)  # 5 secondes
                 
         except KeyboardInterrupt:
-            print("\n⏹️ Arrêt...")
+            print("\n⏹️ Arrêt du bot...")
         finally:
             if self.mt5_connected:
                 self.mt5.close()
-            print("👋 Bot arrêté")
+            print("👋 Bot arrêté proprement")
 
 
-# Alias pour compatibilité
-GoldUltraBot = HybridUltraBot
+# ============================================================================
+# ALIAS POUR COMPATIBILITÉ
+# ============================================================================
 
+# Alias pour app.py qui cherche HybridUltraBot
+HybridUltraBot = GoldUltraBot
+
+
+# ============================================================================
+# MAIN
+# ============================================================================
 
 if __name__ == "__main__":
-    bot = HybridUltraBot()
+    bot = GoldUltraBot()
     bot.run()
